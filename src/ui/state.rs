@@ -1,4 +1,4 @@
-
+use crate::crawl::crawler::{self, CrawledPage};
 use crate::discover::{
     bing::Bing,
     results::SearchResult,
@@ -17,6 +17,10 @@ pub struct App {
     pub results_scroll: u16,
     pub selected_result: usize,
     pub results_focused: bool,
+
+    pub is_crawling: bool,
+    pub crawl_result: Option<CrawledPage>,
+    pub crawl_error: Option<String>,
 }
 
 impl App {
@@ -33,6 +37,10 @@ impl App {
             results_scroll: 0,
             selected_result: 0,
             results_focused: false,
+
+            is_crawling: false,
+            crawl_result: None,
+            crawl_error: None,
         }
     }
 
@@ -73,10 +81,32 @@ impl App {
         self.results_scroll = self.results_scroll.saturating_sub(8);
     }
 
+    pub async fn crawl_selected_result(&mut self) {
+        let Some(result) = self.search_results.get(self.selected_result) else {
+            self.crawl_error = Some("Select a search result first.".to_string());
+            return;
+        };
+
+        let url = result.url.clone();
+
+        self.current_section = 1;
+        self.selected = 1;
+        self.results_focused = false;
+        self.is_crawling = true;
+        self.crawl_error = None;
+        self.crawl_result = None;
+
+        match crawler::crawl(&url).await {
+            Ok(page) => self.crawl_result = Some(page),
+            Err(error) => self.crawl_error = Some(error),
+        }
+
+        self.is_crawling = false;
+    }
+
     pub async fn search(&mut self) {
         if self.search_query.trim().is_empty() {
-            self.search_error =
-                Some("Search query is empty.".to_string());
+            self.search_error = Some("Search query is empty.".to_string());
             return;
         }
 
@@ -92,14 +122,12 @@ impl App {
         match discover(&provider, &self.search_query).await {
             Ok(results) => {
                 if results.is_empty() {
-                    self.search_error =
-                        Some("Bing returned no results.".to_string());
+                    self.search_error = Some("Bing returned no results.".to_string());
                 } else {
                     self.search_results = results;
                     self.results_focused = true;
                 }
             }
-
             Err(error) => {
                 self.search_error = Some(error.to_string());
             }

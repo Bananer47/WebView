@@ -1,4 +1,3 @@
-
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout},
@@ -32,7 +31,6 @@ pub fn render(frame: &mut Frame, app: &App) {
         ])
         .split(area);
 
-    // Header
     let header = Paragraph::new("WEBVIEW")
         .style(
             Style::default()
@@ -42,14 +40,11 @@ pub fn render(frame: &mut Frame, app: &App) {
         .block(
             Block::default()
                 .borders(Borders::BOTTOM)
-                .border_style(
-                    Style::default().fg(Color::Rgb(90, 50, 130)),
-                ),
+                .border_style(Style::default().fg(Color::Rgb(90, 50, 130))),
         );
 
     frame.render_widget(header, main_layout[0]);
 
-    // Main content layout
     let content_layout = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
@@ -58,7 +53,6 @@ pub fn render(frame: &mut Frame, app: &App) {
         ])
         .split(main_layout[1]);
 
-    // Navigation sidebar
     let items: Vec<ListItem> = SECTIONS
         .iter()
         .map(|section| ListItem::new(format!("  {}", section)))
@@ -72,9 +66,7 @@ pub fn render(frame: &mut Frame, app: &App) {
             Block::default()
                 .title(" NAVIGATION ")
                 .borders(Borders::RIGHT)
-                .border_style(
-                    Style::default().fg(Color::Rgb(90, 50, 130)),
-                ),
+                .border_style(Style::default().fg(Color::Rgb(90, 50, 130))),
         )
         .highlight_style(
             Style::default()
@@ -90,10 +82,9 @@ pub fn render(frame: &mut Frame, app: &App) {
         &mut list_state,
     );
 
-    // Workspace
     match app.current_section {
         0 => render_discover(frame, content_layout[1], app),
-
+        1 => render_crawl(frame, content_layout[1], app),
         _ => {
             let active_section = SECTIONS[app.current_section];
 
@@ -105,9 +96,7 @@ pub fn render(frame: &mut Frame, app: &App) {
                 .block(
                     Block::default()
                         .borders(Borders::ALL)
-                        .border_style(
-                            Style::default().fg(Color::DarkGray),
-                        )
+                        .border_style(Style::default().fg(Color::DarkGray))
                         .title(format!(" {} ", active_section)),
                 );
 
@@ -115,13 +104,10 @@ pub fn render(frame: &mut Frame, app: &App) {
         }
     }
 
-    // Status bar
     let status = Paragraph::new(
-        " WEBVIEW  |  Tab Focus  |  ↑ ↓ Navigate  |  Ctrl+↑/↓ Scroll  |  Enter Open  |  Ctrl+Enter Search  |  Esc Clear  |  Ctrl+C Quit",
+        " WEBVIEW  |  Up/Down Navigate  |  Tab Focus Results  |  C Crawl  |  Ctrl+Enter Search  |  Enter Open  |  Esc Clear  |  Ctrl+C Quit",
     )
-        .style(
-            Style::default().fg(Color::Rgb(170, 130, 210)),
-        );
+        .style(Style::default().fg(Color::Rgb(170, 130, 210)));
 
     frame.render_widget(status, main_layout[2]);
 }
@@ -139,28 +125,22 @@ fn render_discover(
         ])
         .split(area);
 
-    // Search input
     let search = Paragraph::new(format!(" {}_", app.search_query))
         .style(Style::default().fg(Color::White))
         .block(
             Block::default()
                 .title(" Search the web (Ctrl + Enter) ")
                 .borders(Borders::ALL)
-                .border_style(
-                    Style::default().fg(Color::Rgb(150, 90, 210)),
-                ),
+                .border_style(Style::default().fg(Color::Rgb(150, 90, 210))),
         );
 
     frame.render_widget(search, discover_layout[0]);
 
-    // Search results
     let result_area = discover_layout[1];
 
     if app.is_searching {
         let loading = Paragraph::new("Searching the web...")
-            .style(
-                Style::default().fg(Color::Rgb(190, 120, 255)),
-            )
+            .style(Style::default().fg(Color::Rgb(190, 120, 255)))
             .block(
                 Block::default()
                     .title(" Results ")
@@ -200,54 +180,46 @@ fn render_discover(
         return;
     }
 
-    // Build styled search results
     let mut lines = Vec::new();
 
     for (index, result) in app.search_results.iter().enumerate() {
-        let selected =
-            app.results_focused && index == app.selected_result;
+        let selected = app.results_focused && index == app.selected_result;
 
         let background = if selected {
-            Some(Color::Rgb(45, 30, 60))
+            Color::Rgb(45, 30, 60)
         } else {
-            None
+            Color::Reset
         };
 
         let title_style = Style::default()
             .fg(Color::Rgb(210, 160, 255))
             .add_modifier(Modifier::BOLD)
-            .bg(background.unwrap_or(Color::Reset));
+            .bg(background);
 
         let url_style = Style::default()
             .fg(Color::Cyan)
-            .bg(background.unwrap_or(Color::Reset));
+            .bg(background);
 
         let description_style = Style::default()
             .fg(Color::Gray)
-            .bg(background.unwrap_or(Color::Reset));
+            .bg(background);
 
         let marker = if selected { "> " } else { "  " };
 
-        lines.push(Line::from(vec![
-            Span::styled(
-                format!("{}{}. {}", marker, index + 1, result.title),
-                title_style,
-            ),
-        ]));
+        lines.push(Line::from(vec![Span::styled(
+            format!("{}{}. {}", marker, index + 1, result.title),
+            title_style,
+        )]));
 
-        lines.push(Line::from(vec![
-            Span::styled(
-                format!("    {}", result.url),
-                url_style,
-            ),
-        ]));
+        lines.push(Line::from(vec![Span::styled(
+            format!("    {}", result.url),
+            url_style,
+        )]));
 
-        lines.push(Line::from(vec![
-            Span::styled(
-                format!("    {}", result.description),
-                description_style,
-            ),
-        ]));
+        lines.push(Line::from(vec![Span::styled(
+            format!("    {}", result.description),
+            description_style,
+        )]));
 
         lines.push(Line::from(""));
     }
@@ -270,4 +242,82 @@ fn render_discover(
         );
 
     frame.render_widget(results, result_area);
+}
+
+fn render_crawl(
+    frame: &mut Frame,
+    area: ratatui::layout::Rect,
+    app: &App,
+) {
+    if app.is_crawling {
+        let loading = Paragraph::new("Fetching page and extracting links...")
+            .style(Style::default().fg(Color::Rgb(190, 120, 255)))
+            .block(
+                Block::default()
+                    .title(" Crawl ")
+                    .borders(Borders::ALL),
+            );
+
+        frame.render_widget(loading, area);
+        return;
+    }
+
+    if let Some(error) = &app.crawl_error {
+        let error_widget = Paragraph::new(error.as_str())
+            .style(Style::default().fg(Color::Red))
+            .wrap(Wrap { trim: true })
+            .block(
+                Block::default()
+                    .title(" Crawl Error ")
+                    .borders(Borders::ALL),
+            );
+
+        frame.render_widget(error_widget, area);
+        return;
+    }
+
+    let Some(page) = &app.crawl_result else {
+        let empty = Paragraph::new(
+            "No page crawled yet.\n\nIn Discover, focus a search result and press C.",
+        )
+            .style(Style::default().fg(Color::Gray))
+            .wrap(Wrap { trim: true })
+            .block(
+                Block::default()
+                    .title(" Crawl ")
+                    .borders(Borders::ALL),
+            );
+
+        frame.render_widget(empty, area);
+        return;
+    };
+
+    let mut lines = vec![
+        Line::from(Span::styled(
+            page.title.as_str(),
+            Style::default()
+                .fg(Color::Rgb(210, 160, 255))
+                .add_modifier(Modifier::BOLD),
+        )),
+        Line::from(page.url.as_str()),
+        Line::from(""),
+        Line::from(format!("Discovered links ({})", page.links.len())),
+        Line::from(""),
+    ];
+
+    lines.extend(
+        page.links
+            .iter()
+            .map(|link| Line::from(format!("  {}", link))),
+    );
+
+    let content = Paragraph::new(Text::from(lines))
+        .wrap(Wrap { trim: true })
+        .block(
+            Block::default()
+                .title(" Crawl ")
+                .borders(Borders::ALL),
+        );
+
+    frame.render_widget(content, area);
 }

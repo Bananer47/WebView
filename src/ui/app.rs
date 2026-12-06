@@ -1,5 +1,4 @@
-
-use std::io;
+﻿use std::io;
 
 use crossterm::{
     event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
@@ -55,31 +54,22 @@ async fn run_app(
             let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
 
             match key.code {
-                // Quit
                 KeyCode::Char('c') if ctrl => {
                     return Ok(());
                 }
 
-                // Switch focus
                 KeyCode::Tab if app.current_section == 0 => {
                     app.toggle_focus();
                 }
 
-                // Scroll results down
-                KeyCode::Down
-                if ctrl && app.current_section == 0 =>
-                    {
-                        app.scroll_results_down();
-                    }
+                KeyCode::Down if ctrl && app.current_section == 0 => {
+                    app.scroll_results_down();
+                }
 
-                // Scroll results up
-                KeyCode::Up
-                if ctrl && app.current_section == 0 =>
-                    {
-                        app.scroll_results_up();
-                    }
+                KeyCode::Up if ctrl && app.current_section == 0 => {
+                    app.scroll_results_up();
+                }
 
-                // Navigate search results
                 KeyCode::Down
                 if app.current_section == 0 && app.results_focused =>
                     {
@@ -92,7 +82,13 @@ async fn run_app(
                         app.previous_result();
                     }
 
-                // Navigate sidebar
+                // Crawl the selected Discover result.
+                KeyCode::Char('c')
+                if app.current_section == 0 && app.results_focused =>
+                    {
+                        app.crawl_selected_result().await;
+                    }
+
                 KeyCode::Up => {
                     app.previous();
                 }
@@ -101,12 +97,10 @@ async fn run_app(
                     app.next();
                 }
 
-                // Search
                 KeyCode::Enter if ctrl && app.current_section == 0 => {
                     app.search().await;
                 }
 
-                // Open selected search result
                 KeyCode::Enter
                 if app.current_section == 0 && app.results_focused =>
                     {
@@ -117,12 +111,10 @@ async fn run_app(
                         }
                     }
 
-                // Open selected sidebar section
                 KeyCode::Enter => {
                     app.open_selected();
                 }
 
-                // Search input
                 KeyCode::Char(c) if app.current_section == 0 => {
                     app.search_query.push(c);
                 }
@@ -131,7 +123,6 @@ async fn run_app(
                     app.search_query.pop();
                 }
 
-                // Clear search
                 KeyCode::Esc if app.current_section == 0 => {
                     app.search_query.clear();
                     app.search_results.clear();
