@@ -70,6 +70,38 @@ async fn run_app(
                     app.scroll_results_up();
                 }
 
+                KeyCode::Down if ctrl && app.current_section == 1 => {
+                    app.scroll_crawl_down();
+                }
+
+                KeyCode::Up if ctrl && app.current_section == 1 => {
+                    app.scroll_crawl_up();
+                }
+
+                KeyCode::Down if ctrl && app.current_section == 2 => {
+                    app.scroll_scrape_down();
+                }
+
+                KeyCode::Up if ctrl && app.current_section == 2 => {
+                    app.scroll_scrape_up();
+                }
+
+                KeyCode::PageDown if app.current_section == 1 => {
+                    app.crawl_page_down();
+                }
+
+                KeyCode::PageUp if app.current_section == 1 => {
+                    app.crawl_page_up();
+                }
+
+                KeyCode::PageDown if app.current_section == 2 => {
+                    app.scrape_page_down();
+                }
+
+                KeyCode::PageUp if app.current_section == 2 => {
+                    app.scrape_page_up();
+                }
+
                 KeyCode::Down
                 if app.current_section == 0 && app.results_focused =>
                     {
@@ -82,12 +114,15 @@ async fn run_app(
                         app.previous_result();
                     }
 
-                // Crawl the selected Discover result.
                 KeyCode::Char('c')
                 if app.current_section == 0 && app.results_focused =>
                     {
                         app.crawl_selected_result().await;
                     }
+
+                KeyCode::Char('s') if app.current_section == 1 => {
+                    app.scrape_crawled_pages().await;
+                }
 
                 KeyCode::Up => {
                     app.previous();

@@ -76,15 +76,12 @@ pub fn render(frame: &mut Frame, app: &App) {
         )
         .highlight_symbol("  > ");
 
-    frame.render_stateful_widget(
-        sidebar,
-        content_layout[0],
-        &mut list_state,
-    );
+    frame.render_stateful_widget(sidebar, content_layout[0], &mut list_state);
 
     match app.current_section {
         0 => render_discover(frame, content_layout[1], app),
         1 => render_crawl(frame, content_layout[1], app),
+        2 => render_scrape(frame, content_layout[1], app),
         _ => {
             let active_section = SECTIONS[app.current_section];
 
@@ -105,7 +102,7 @@ pub fn render(frame: &mut Frame, app: &App) {
     }
 
     let status = Paragraph::new(
-        " WEBVIEW  |  Up/Down Navigate  |  Tab Focus Results  |  C Crawl  |  Ctrl+Enter Search  |  Enter Open  |  Esc Clear  |  Ctrl+C Quit",
+        " WEBVIEW  |  Up/Down Navigate  |  Tab Focus Results  |  C Crawl  |  S Scrape  |  Ctrl+Up/Down Scroll  |  PgUp/PgDn Jump  |  Ctrl+Enter Search  |  Enter Open  |  Esc Clear  |  Ctrl+C Quit",
     )
         .style(Style::default().fg(Color::Rgb(170, 130, 210)));
 
@@ -305,17 +302,149 @@ fn render_crawl(
         Line::from(""),
     ];
 
-    lines.extend(
-        page.links
-            .iter()
-            .map(|link| Line::from(format!("  {}", link))),
-    );
+    for (index, link) in page.links.iter().enumerate() {
+        lines.push(Line::from(Span::styled(
+            format!("{:>3}. {}", index + 1, link.url),
+            Style::default().fg(Color::Rgb(190, 120, 255)),
+        )));
+
+        lines.push(Line::from(Span::styled(
+            format!("     found on: {}", link.found_on),
+            Style::default().fg(Color::Green),
+        )));
+    }
 
     let content = Paragraph::new(Text::from(lines))
         .wrap(Wrap { trim: true })
+        .scroll((app.crawl_scroll, 0))
         .block(
             Block::default()
                 .title(" Crawl ")
+                .borders(Borders::ALL),
+        );
+
+    frame.render_widget(content, area);
+}
+
+fn render_scrape(
+    frame: &mut Frame,
+    area: ratatui::layout::Rect,
+    app: &App,
+) {
+    if app.is_scraping {
+        let loading = Paragraph::new(
+            "Scraping discovered pages... this may take a while.",
+        )
+            .style(Style::default().fg(Color::Rgb(190, 120, 255)))
+            .block(
+                Block::default()
+                    .title(" Scrape ")
+                    .borders(Borders::ALL),
+            );
+
+        frame.render_widget(loading, area);
+        return;
+    }
+
+    if let Some(error) = &app.scrape_error {
+        let error_widget = Paragraph::new(error.as_str())
+            .style(Style::default().fg(Color::Red))
+            .wrap(Wrap { trim: true })
+            .block(
+                Block::default()
+                    .title(" Scrape Error ")
+                    .borders(Borders::ALL),
+            );
+
+        frame.render_widget(error_widget, area);
+        return;
+    }
+
+    let Some(report) = &app.scrape_result else {
+        let empty = Paragraph::new(
+            "No information scraped yet.\n\nIn Crawl, press S to scrape the starting page and discovered links.",
+        )
+            .style(Style::default().fg(Color::Gray))
+            .wrap(Wrap { trim: true })
+            .block(
+                Block::default()
+                    .title(" Scrape ")
+                    .borders(Borders::ALL),
+            );
+
+        frame.render_widget(empty, area);
+        return;
+    };
+
+    let mut lines = vec![
+        Line::from(Span::styled(
+            format!(
+                "Pages scraped: {} / {}  |  Failed or skipped: {}",
+                report.pages.len(),
+                report.total,
+                report.failed
+            ),
+            Style::default()
+                .fg(Color::Rgb(190, 120, 255))
+                .add_modifier(Modifier::BOLD),
+        )),
+        Line::from(""),
+    ];
+
+    for page in &report.pages {
+        lines.push(Line::from(Span::styled(
+            format!("Page {}: {}", page.number, page.title),
+            Style::default()
+                .fg(Color::Rgb(210, 160, 255))
+                .add_modifier(Modifier::BOLD),
+        )));
+
+        lines.push(Line::from(Span::styled(
+            format!("  URL: {}", page.url),
+            Style::default().fg(Color::Cyan),
+        )));
+
+        if let Some(source) = &page.found_on {
+            lines.push(Line::from(Span::styled(
+                format!("  Found on: {}", source),
+                Style::default().fg(Color::Green),
+            )));
+        }
+
+        if let Some(description) = &page.description {
+            lines.push(Line::from(format!("  Description: {}", description)));
+        }
+
+        if !page.headings.is_empty() {
+            lines.push(Line::from(Span::styled(
+                "  Headings:",
+                Style::default().add_modifier(Modifier::BOLD),
+            )));
+
+            lines.extend(
+                page.headings
+                    .iter()
+                    .map(|heading| Line::from(format!("    • {}", heading))),
+            );
+        }
+
+        if !page.text.is_empty() {
+            lines.push(Line::from(Span::styled(
+                "  Page text:",
+                Style::default().add_modifier(Modifier::BOLD),
+            )));
+            lines.push(Line::from(format!("    {}", page.text)));
+        }
+
+        lines.push(Line::from(""));
+    }
+
+    let content = Paragraph::new(Text::from(lines))
+        .wrap(Wrap { trim: true })
+        .scroll((app.scrape_scroll, 0))
+        .block(
+            Block::default()
+                .title(" Scraped Information ")
                 .borders(Borders::ALL),
         );
 

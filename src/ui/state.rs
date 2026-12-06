@@ -4,6 +4,7 @@ use crate::discover::{
     results::SearchResult,
     search::discover,
 };
+use crate::scrape::extractor::{self, ScrapeReport};
 
 pub struct App {
     pub selected: usize,
@@ -21,6 +22,12 @@ pub struct App {
     pub is_crawling: bool,
     pub crawl_result: Option<CrawledPage>,
     pub crawl_error: Option<String>,
+    pub crawl_scroll: u16,
+
+    pub is_scraping: bool,
+    pub scrape_result: Option<ScrapeReport>,
+    pub scrape_error: Option<String>,
+    pub scrape_scroll: u16,
 }
 
 impl App {
@@ -41,6 +48,12 @@ impl App {
             is_crawling: false,
             crawl_result: None,
             crawl_error: None,
+            crawl_scroll: 0,
+
+            is_scraping: false,
+            scrape_result: None,
+            scrape_error: None,
+            scrape_scroll: 0,
         }
     }
 
@@ -81,6 +94,38 @@ impl App {
         self.results_scroll = self.results_scroll.saturating_sub(8);
     }
 
+    pub fn scroll_crawl_up(&mut self) {
+        self.crawl_scroll = self.crawl_scroll.saturating_sub(3);
+    }
+
+    pub fn scroll_crawl_down(&mut self) {
+        self.crawl_scroll = self.crawl_scroll.saturating_add(3);
+    }
+
+    pub fn crawl_page_up(&mut self) {
+        self.crawl_scroll = self.crawl_scroll.saturating_sub(15);
+    }
+
+    pub fn crawl_page_down(&mut self) {
+        self.crawl_scroll = self.crawl_scroll.saturating_add(15);
+    }
+
+    pub fn scroll_scrape_up(&mut self) {
+        self.scrape_scroll = self.scrape_scroll.saturating_sub(3);
+    }
+
+    pub fn scroll_scrape_down(&mut self) {
+        self.scrape_scroll = self.scrape_scroll.saturating_add(3);
+    }
+
+    pub fn scrape_page_up(&mut self) {
+        self.scrape_scroll = self.scrape_scroll.saturating_sub(15);
+    }
+
+    pub fn scrape_page_down(&mut self) {
+        self.scrape_scroll = self.scrape_scroll.saturating_add(15);
+    }
+
     pub async fn crawl_selected_result(&mut self) {
         let Some(result) = self.search_results.get(self.selected_result) else {
             self.crawl_error = Some("Select a search result first.".to_string());
@@ -95,6 +140,7 @@ impl App {
         self.is_crawling = true;
         self.crawl_error = None;
         self.crawl_result = None;
+        self.crawl_scroll = 0;
 
         match crawler::crawl(&url).await {
             Ok(page) => self.crawl_result = Some(page),
@@ -102,6 +148,39 @@ impl App {
         }
 
         self.is_crawling = false;
+    }
+
+    pub async fn scrape_crawled_pages(&mut self) {
+        let Some(crawl_result) = self.crawl_result.as_ref() else {
+            self.current_section = 2;
+            self.selected = 2;
+            self.scrape_error =
+                Some("Crawl a page first, then press S to scrape it.".to_string());
+            return;
+        };
+
+        let mut targets = vec![(crawl_result.url.clone(), None)];
+
+        targets.extend(
+            crawl_result
+                .links
+                .iter()
+                .map(|link| (link.url.clone(), Some(link.found_on.clone()))),
+        );
+
+        self.current_section = 2;
+        self.selected = 2;
+        self.is_scraping = true;
+        self.scrape_error = None;
+        self.scrape_result = None;
+        self.scrape_scroll = 0;
+
+        match extractor::scrape_pages(targets).await {
+            Ok(report) => self.scrape_result = Some(report),
+            Err(error) => self.scrape_error = Some(error),
+        }
+
+        self.is_scraping = false;
     }
 
     pub async fn search(&mut self) {
