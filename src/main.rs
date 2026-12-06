@@ -1,5 +1,7 @@
 mod discover;
+mod ui;
 
-fn main() {
-    println!("Hello, world!");
+#[tokio::main]
+async fn main() -> std::io::Result<()> {
+    ui::app::run().await
 }
